@@ -36,6 +36,17 @@ class WorkOrderEvidence extends Model
         return $this->belongsTo(User::class, 'technician_id');
     }
 
+    public function getPhotoUrlAttribute(): ?string
+    {
+        if (!$this->photo_path) {
+            return null;
+        }
+        if (str_starts_with($this->photo_path, 'data:') || str_starts_with($this->photo_path, 'http')) {
+            return $this->photo_path;
+        }
+        return asset('storage/' . $this->photo_path);
+    }
+
     public function getPhotoTypeLabelAttribute(): string
     {
         return match ($this->photo_type) {

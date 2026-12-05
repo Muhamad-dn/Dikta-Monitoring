@@ -117,7 +117,7 @@
                             <td class="px-5 py-3.5 text-center">
                                 @if($h->photo_path)
                                     <button type="button" 
-                                            @click="activePhotoUrl = '{{ asset('storage/' . $h->photo_path) }}'; activePhotoTitle = 'Foto Bukti: {{ $h->action }}'; photoModal = true"
+                                            @click="activePhotoUrl = '{{ $h->photo_url }}'; activePhotoTitle = 'Foto Bukti: {{ $h->action }}'; photoModal = true"
                                             class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-300 font-bold text-[11px] transition-colors shadow-xs">
                                         <svg class="w-3.5 h-3.5 text-emerald-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg>
                                         <span>Lihat Foto</span>

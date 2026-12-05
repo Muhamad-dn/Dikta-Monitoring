@@ -411,7 +411,7 @@
                         @if($h->photo_path)
                             <div class="pt-1">
                                 <button type="button" 
-                                        @click="openPhotoPreview('{{ asset('storage/' . $h->photo_path) }}', 'Bukti: {{ $h->device?->registration_number }}')"
+                                        @click="openPhotoPreview('{{ $h->photo_url }}', 'Bukti: {{ $h->device?->registration_number }}')"
                                         class="text-xs font-semibold text-blue-500 hover:text-blue-600 hover:underline">
                                     Lihat foto bukti
                                 </button>

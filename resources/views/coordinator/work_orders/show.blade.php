@@ -208,7 +208,7 @@
                     @foreach($workOrder->evidence as $evi)
                         <div class="rounded-xl border border-slate-200 overflow-hidden bg-slate-50 shadow-xs">
                             <div class="h-48 bg-slate-900 flex items-center justify-center overflow-hidden">
-                                <img src="{{ asset('storage/' . $evi->photo_path) }}" 
+                                <img src="{{ $evi->photo_url }}" 
                                      alt="Bukti foto" class="w-full h-full object-cover hover:scale-105 transition-transform duration-300"
                                      onerror="this.onerror=null; this.src='https://placehold.co/600x400/0f172a/cbd5e1?text=Bukti+Pengerjaan';">
                             </div>

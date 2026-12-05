@@ -1081,7 +1081,7 @@ class DeviceController extends Controller
         })->with(['workOrder.technician', 'technician'])->latest()->get()->map(function ($item) {
             return [
                 'id' => $item->id,
-                'photo_url' => asset('storage/' . $item->photo_path),
+                'photo_url' => $item->photo_url,
                 'photo_type_label' => $item->photo_type_label,
                 'caption' => $item->caption ?: 'Tidak ada deskripsi',
                 'technician_name' => $item->technician ? $item->technician->name : ($item->workOrder && $item->workOrder->technician ? $item->workOrder->technician->name : '-'),

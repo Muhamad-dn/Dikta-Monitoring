@@ -161,7 +161,7 @@
                 @foreach($task->evidence as $evi)
                     <div class="rounded-xl border border-slate-200 overflow-hidden bg-slate-50">
                         <div class="h-32 bg-slate-950 overflow-hidden">
-                            <img src="{{ asset('storage/' . $evi->photo_path) }}" 
+                            <img src="{{ $evi->photo_url }}" 
                                  class="w-full h-full object-cover"
                                  onerror="this.onerror=null; this.src='https://placehold.co/600x400/0f172a/cbd5e1?text=Evidence';">
                         </div>

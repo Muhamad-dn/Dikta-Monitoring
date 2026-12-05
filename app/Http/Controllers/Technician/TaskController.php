@@ -80,7 +80,7 @@ class TaskController extends Controller
 
         // Simpan Bukti Foto Pengambilan jika ada
         if ($request->hasFile('pickup_photo')) {
-            $path = $request->file('pickup_photo')->store('evidence/' . $task->nojar, 'public');
+            $path = $this->storeUploadedEvidencePhoto($request->file('pickup_photo'), 'evidence/' . $task->nojar);
             WorkOrderEvidence::create([
                 'work_order_id' => $task->id,
                 'technician_id' => auth()->id(),
@@ -228,7 +228,7 @@ class TaskController extends Controller
 
         // 1. Simpan foto evidence tunggal (Direct Photo / File Upload)
         if ($request->hasFile('evidence_photo')) {
-            $path = $request->file('evidence_photo')->store('evidence/' . $task->nojar, 'public');
+            $path = $this->storeUploadedEvidencePhoto($request->file('evidence_photo'), 'evidence/' . $task->nojar);
             
             $photoType = match ($status) {
                 'terinstal', 'selesai' => 'hasil_instalasi',
@@ -252,14 +252,12 @@ class TaskController extends Controller
             ]);
         } elseif ($request->filled('evidence_photo_base64')) {
             // 2. Simpan foto jika diambil via Live Camera Webcam (Base64)
-            $base64Data = $request->input('evidence_photo_base64');
-            if (preg_match('/^data:image\/(\w+);base64,/', $base64Data)) {
-                $data = substr($base64Data, strpos($base64Data, ',') + 1);
-                $data = base64_decode($data);
-                $fileName = 'camera_' . time() . '_' . uniqid() . '.jpg';
-                $filePath = 'evidence/' . $task->nojar . '/' . $fileName;
-                \Illuminate\Support\Facades\Storage::disk('public')->put($filePath, $data);
-
+            $filePath = $this->storeBase64EvidencePhoto(
+                $request->input('evidence_photo_base64'),
+                'evidence/' . $task->nojar,
+                'camera'
+            );
+            if ($filePath) {
                 $photoType = match ($status) {
                     'terinstal', 'selesai' => 'hasil_instalasi',
                     'pending', 'gagal_install' => 'kendala',
@@ -292,7 +290,7 @@ class TaskController extends Controller
 
         foreach ($legacyPhotos as $photo) {
             if ($request->hasFile($photo['input'])) {
-                $path = $request->file($photo['input'])->store('evidence/' . $task->nojar, 'public');
+                $path = $this->storeUploadedEvidencePhoto($request->file($photo['input']), 'evidence/' . $task->nojar);
                 WorkOrderEvidence::create([
                     'work_order_id' => $task->id,
                     'technician_id' => auth()->id(),
@@ -1028,19 +1026,15 @@ class TaskController extends Controller
 
         // Handle Upload Foto Bukti
         $photoPath = null;
+        $folder = $nojar ? 'evidence/' . $nojar : 'evidence/technician_updates';
         if ($request->hasFile('evidence_photo')) {
-            $folder = $nojar ? 'evidence/' . $nojar : 'evidence/technician_updates';
-            $photoPath = $request->file('evidence_photo')->store($folder, 'public');
+            $photoPath = $this->storeUploadedEvidencePhoto($request->file('evidence_photo'), $folder);
         } elseif ($request->filled('evidence_photo_base64')) {
-            $base64Data = $request->input('evidence_photo_base64');
-            if (preg_match('/^data:image\/(\w+);base64,/', $base64Data)) {
-                $data = substr($base64Data, strpos($base64Data, ',') + 1);
-                $data = base64_decode($data);
-                $fileName = 'update_' . time() . '_' . uniqid() . '.jpg';
-                $folder = $nojar ? 'evidence/' . $nojar : 'evidence/technician_updates';
-                $photoPath = $folder . '/' . $fileName;
-                Storage::disk('public')->put($photoPath, $data);
-            }
+            $photoPath = $this->storeBase64EvidencePhoto(
+                $request->input('evidence_photo_base64'),
+                $folder,
+                'update'
+            );
         }
 
         // Tentukan perubahan Device berdasarkan status pilihan
@@ -1195,6 +1189,87 @@ class TaskController extends Controller
         $histories = $query->paginate(20)->withQueryString();
 
         return view('technician.history.index', compact('histories'));
+    }
+
+    protected function isReadOnlyServerlessFilesystem(): bool
+    {
+        return !empty($_ENV['VERCEL'])
+            || !empty($_SERVER['VERCEL'])
+            || !is_writable(storage_path('app/public'));
+    }
+
+    protected function storeUploadedEvidencePhoto(\Illuminate\Http\UploadedFile $file, string $folder): string
+    {
+        if (!$this->isReadOnlyServerlessFilesystem()) {
+            try {
+                return $file->store($folder, 'public');
+            } catch (\Throwable $e) {
+                // Fallback to Data URI when filesystem is not writable
+            }
+        }
+
+        $raw = file_get_contents($file->getRealPath());
+        $mime = $file->getMimeType() ?: 'image/jpeg';
+
+        return $this->encodeImageDataUri($raw, $mime);
+    }
+
+    protected function storeBase64EvidencePhoto(string $base64Data, string $folder, string $prefix = 'camera'): ?string
+    {
+        if (!preg_match('/^data:image\/(\w+);base64,/', $base64Data)) {
+            return null;
+        }
+
+        $raw = base64_decode(substr($base64Data, strpos($base64Data, ',') + 1));
+        if ($raw === false) {
+            return null;
+        }
+
+        if (!$this->isReadOnlyServerlessFilesystem()) {
+            try {
+                $fileName = $prefix . '_' . time() . '_' . uniqid() . '.jpg';
+                $filePath = $folder . '/' . $fileName;
+                Storage::disk('public')->put($filePath, $raw);
+                return $filePath;
+            } catch (\Throwable $e) {
+                // Fallback to Data URI when filesystem is not writable
+            }
+        }
+
+        return $this->encodeImageDataUri($raw, 'image/jpeg');
+    }
+
+    protected function encodeImageDataUri(string $rawBytes, string $mime = 'image/jpeg'): string
+    {
+        if (function_exists('imagecreatefromstring') && function_exists('imagejpeg')) {
+            $img = @imagecreatefromstring($rawBytes);
+            if ($img !== false) {
+                $width = imagesx($img);
+                $height = imagesy($img);
+                $maxDim = 1200;
+
+                if ($width > $maxDim || $height > $maxDim) {
+                    $scale = min($maxDim / $width, $maxDim / $height);
+                    $newW = max(1, (int) round($width * $scale));
+                    $newH = max(1, (int) round($height * $scale));
+                    $resized = imagecreatetruecolor($newW, $newH);
+                    imagecopyresampled($resized, $img, 0, 0, 0, 0, $newW, $newH, $width, $height);
+                    imagedestroy($img);
+                    $img = $resized;
+                }
+
+                ob_start();
+                imagejpeg($img, null, 78);
+                $compressed = ob_get_clean();
+                imagedestroy($img);
+
+                if ($compressed !== false && strlen($compressed) > 0) {
+                    return 'data:image/jpeg;base64,' . base64_encode($compressed);
+                }
+            }
+        }
+
+        return 'data:' . $mime . ';base64,' . base64_encode($rawBytes);
     }
 
     protected function authorizeTask(WorkOrder $task)
