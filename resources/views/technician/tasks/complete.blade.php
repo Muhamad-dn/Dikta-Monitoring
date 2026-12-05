@@ -305,26 +305,35 @@
     }
 
     // 4. Handle Direct File Selection / Photo Snapped from Camera
-    function handleDirectFileChange(event) {
-        const file = event.target.files[0];
-        if (!file) return;
+    async function handleDirectFileChange(event) {
+        const rawFile = event.target.files[0];
+        if (!rawFile) return;
 
-        // Synchronize with main form file input if chosen from gallery input
-        if (event.target.id === 'evidence_photo_gallery') {
-            const mainInput = document.getElementById('evidence_photo');
+        let finalFile = rawFile;
+        if (typeof window.compressImageFile === 'function') {
             try {
-                const dt = new DataTransfer();
-                dt.items.add(file);
-                mainInput.files = dt.files;
+                const result = await window.compressImageFile(rawFile, 1200, 0.72);
+                if (result && result.file) {
+                    finalFile = result.file;
+                }
             } catch (e) {
-                console.log('DataTransfer not supported, proceeding with reader', e);
+                console.warn('Auto compression skipped:', e);
             }
         }
 
-        // Reset base64 input because real file is present
+        const mainInput = document.getElementById('evidence_photo');
+        try {
+            const dt = new DataTransfer();
+            dt.items.add(finalFile);
+            mainInput.files = dt.files;
+        } catch (e) {
+            console.log('DataTransfer not supported, proceeding with reader', e);
+        }
+
+        // Reset base64 input because real compressed file is present
         document.getElementById('evidence_photo_base64').value = '';
 
-        displayPhotoPreview(file);
+        displayPhotoPreview(finalFile);
     }
 
     // 5. Display Photo in UI Preview

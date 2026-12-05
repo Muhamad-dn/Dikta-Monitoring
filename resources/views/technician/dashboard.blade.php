@@ -712,12 +712,27 @@ function technicianMobileApp() {
             this.photoModal = true;
         },
 
-        previewPhoto(event) {
-            const file = event.target.files[0];
-            if (file) {
-                this.photoPreviewUrl = URL.createObjectURL(file);
-            } else {
+        async previewPhoto(event) {
+            const input = event.target;
+            const file = input.files[0];
+            if (!file) {
                 this.photoPreviewUrl = null;
+                return;
+            }
+
+            this.photoPreviewUrl = URL.createObjectURL(file);
+
+            if (typeof window.compressImageFile === 'function') {
+                try {
+                    const result = await window.compressImageFile(file, 1200, 0.72);
+                    if (result && result.file) {
+                        const dt = new DataTransfer();
+                        dt.items.add(result.file);
+                        input.files = dt.files;
+                    }
+                } catch (e) {
+                    console.warn('Auto compression skipped:', e);
+                }
             }
         },
 

@@ -47,7 +47,7 @@ class TaskController extends Controller
 
         $request->validate([
             'registration_number' => 'required|string',
-            'pickup_photo' => 'nullable|image|max:5120',
+            'pickup_photo' => 'nullable|image|max:51200',
             'notes' => 'nullable|string|max:500',
         ]);
 
@@ -208,11 +208,11 @@ class TaskController extends Controller
         $request->validate([
             'status' => 'required|in:terinstal,selesai,pending,gagal_install',
             'status_notes' => 'required|string|max:1000',
-            'evidence_photo' => 'nullable|image|max:10240',
+            'evidence_photo' => 'nullable|image|max:51200',
             'evidence_photo_base64' => 'nullable|string',
-            'evidence_photo_1' => 'nullable|image|max:5120',
-            'evidence_photo_2' => 'nullable|image|max:5120',
-            'evidence_photo_3' => 'nullable|image|max:5120',
+            'evidence_photo_1' => 'nullable|image|max:51200',
+            'evidence_photo_2' => 'nullable|image|max:51200',
+            'evidence_photo_3' => 'nullable|image|max:51200',
         ]);
 
         $status = $request->status;
@@ -998,7 +998,7 @@ class TaskController extends Controller
             'current_location' => 'required|string|max:255',
             'address' => 'nullable|string|max:255',
             'notes' => 'nullable|string|max:1000',
-            'evidence_photo' => 'nullable|image|max:10240',
+            'evidence_photo' => 'nullable|image|max:51200',
             'evidence_photo_base64' => 'nullable|string',
         ], [
             'device_id.required' => 'Silakan pilih atau masukkan kode perangkat yang ingin di-update statusnya.',

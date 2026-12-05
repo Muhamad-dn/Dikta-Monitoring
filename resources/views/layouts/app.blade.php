@@ -788,5 +788,62 @@
     </script>
 
     @stack('scripts')
+    <script>
+        /**
+         * Kompresi otomatis gambar di sisi browser agar foto ukuran besar (puluhan MB)
+         * tetap bisa diunggah dengan cepat tanpa terblokir batas payload server.
+         */
+        window.compressImageFile = function(file, maxDim = 1200, quality = 0.72) {
+            return new Promise((resolve) => {
+                if (!file || !file.type || !file.type.startsWith('image/')) {
+                    resolve({ file: file, dataUrl: null });
+                    return;
+                }
+
+                const objectUrl = URL.createObjectURL(file);
+                const img = new Image();
+
+                img.onload = function() {
+                    URL.revokeObjectURL(objectUrl);
+
+                    let width = img.naturalWidth || img.width;
+                    let height = img.naturalHeight || img.height;
+
+                    if (width > maxDim || height > maxDim) {
+                        const scale = Math.min(maxDim / width, maxDim / height);
+                        width = Math.max(1, Math.round(width * scale));
+                        height = Math.max(1, Math.round(height * scale));
+                    }
+
+                    const canvas = document.createElement('canvas');
+                    canvas.width = width;
+                    canvas.height = height;
+                    const ctx = canvas.getContext('2d');
+                    ctx.drawImage(img, 0, 0, width, height);
+
+                    const dataUrl = canvas.toDataURL('image/jpeg', quality);
+                    canvas.toBlob((blob) => {
+                        if (!blob) {
+                            resolve({ file: file, dataUrl: dataUrl });
+                            return;
+                        }
+                        const cleanName = (file.name || 'photo').replace(/\.[^/.]+$/, '') + '.jpg';
+                        const compressedFile = new File([blob], cleanName, {
+                            type: 'image/jpeg',
+                            lastModified: Date.now()
+                        });
+                        resolve({ file: compressedFile, dataUrl: dataUrl });
+                    }, 'image/jpeg', quality);
+                };
+
+                img.onerror = function() {
+                    URL.revokeObjectURL(objectUrl);
+                    resolve({ file: file, dataUrl: null });
+                };
+
+                img.src = objectUrl;
+            });
+        };
+    </script>
 </body>
 </html>
