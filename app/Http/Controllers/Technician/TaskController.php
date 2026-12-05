@@ -1246,7 +1246,7 @@ class TaskController extends Controller
             if ($img !== false) {
                 $width = imagesx($img);
                 $height = imagesy($img);
-                $maxDim = 1200;
+                $maxDim = 900;
 
                 if ($width > $maxDim || $height > $maxDim) {
                     $scale = min($maxDim / $width, $maxDim / $height);
@@ -1259,7 +1259,7 @@ class TaskController extends Controller
                 }
 
                 ob_start();
-                imagejpeg($img, null, 78);
+                imagejpeg($img, null, 65);
                 $compressed = ob_get_clean();
                 imagedestroy($img);
 

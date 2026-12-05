@@ -23,12 +23,19 @@ class DeviceHistory extends Model
         'photo_path',
     ];
 
+    protected $hidden = [
+        'photo_path',
+    ];
+
     public function getPhotoUrlAttribute(): ?string
     {
         if (!$this->photo_path) {
             return null;
         }
-        if (str_starts_with($this->photo_path, 'data:') || str_starts_with($this->photo_path, 'http')) {
+        if (str_starts_with($this->photo_path, 'data:')) {
+            return route('media.history', $this->id);
+        }
+        if (str_starts_with($this->photo_path, 'http')) {
             return $this->photo_path;
         }
         return asset('storage/' . $this->photo_path);
