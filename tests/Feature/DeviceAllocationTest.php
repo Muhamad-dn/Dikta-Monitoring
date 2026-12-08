@@ -272,8 +272,8 @@ class DeviceAllocationTest extends TestCase
         $this->assertEquals('20261277189', $device->nojar);
         $this->assertEquals('BANK BRI', $device->customer_name);
 
-        // 2. Teknisi mengembalikan perangkat ke Gudang HB JKT via submitDeviceUpdate
-        $this->actingAs($technician)->post(route('technician.device-update'), [
+        // 2. Teknisi mengembalikan perangkat ke Gudang HB JKT via updateFieldStatus
+        $this->actingAs($technician)->post(route('technician.devices.update-status'), [
             'device_id' => $device->id,
             'status' => 'DIBAWA KEMBALI KE HB JKT',
             'nojar' => '20261277189',
