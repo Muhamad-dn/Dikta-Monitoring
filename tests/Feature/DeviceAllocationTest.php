@@ -290,4 +290,46 @@ class DeviceAllocationTest extends TestCase
         $this->assertNull($device->activity);
         $this->assertNull($device->activeWorkOrder);
     }
+
+    public function test_technician_registering_device_for_psb_creates_notification_for_admin_and_coordinator_with_hub_choice()
+    {
+        $technician = User::where('role', 'teknisi')->first();
+        $admin = User::where('role', 'admin')->first();
+        $coordinator = User::where('role', 'koordinator')->first();
+
+        // Pastikan halaman create menampilkan pilihan HB JKT dan HB CKR tanpa disembunyikan khusus Spare Dikta
+        $createPage = $this->actingAs($technician)->get(route('technician.devices.create'));
+        $createPage->assertStatus(200);
+        $createPage->assertSee('Gudang HB JKT');
+        $createPage->assertSee('Gudang HB CKR');
+        $createPage->assertDontSee('x-show="selectedActivity === \'Spare Dikta\'" class="p-5', false);
+
+        // Teknisi mendaftarkan perangkat baru dari Lintasarta untuk aktivitas PSB dengan pilihan Stok HB CKR
+        $this->actingAs($technician)->post(route('technician.devices.store'), [
+            'registration_number' => 'REG-LINTAS-PSB-01',
+            'name' => 'Modem Lintasarta PSB',
+            'area' => 'BWA',
+            'nojar' => 'NJR-LINTAS-01',
+            'customer_name' => 'PT Padel Indonesia',
+            'address' => 'Jl. Kemang Selatan',
+            'activity' => 'PSB',
+            'warehouse_hub' => 'hb_ckr',
+            'source_origin' => 'Lintasarta (Gudang Tekno / Drop Point)',
+        ])->assertSessionHas('success');
+
+        // Cek AdminNotification tercipta untuk Admin & Koordinator
+        $notif = \App\Models\AdminNotification::where('registration_number', 'REG-LINTAS-PSB-01')->first();
+        $this->assertNotNull($notif);
+        $this->assertEquals('hb_ckr', $notif->hub);
+        $this->assertStringContainsString('HB CKR', $notif->message);
+
+        // Pastikan Admin dan Koordinator dapat melihat notifikasi via poll
+        $adminPoll = $this->actingAs($admin)->getJson(route('admin.notifications.poll'));
+        $adminPoll->assertStatus(200);
+        $this->assertStringContainsString('REG-LINTAS-PSB-01', json_encode($adminPoll->json('notifications')));
+
+        $coordPoll = $this->actingAs($coordinator)->getJson(route('admin.notifications.poll'));
+        $coordPoll->assertStatus(200);
+        $this->assertStringContainsString('REG-LINTAS-PSB-01', json_encode($coordPoll->json('notifications')));
+    }
 }

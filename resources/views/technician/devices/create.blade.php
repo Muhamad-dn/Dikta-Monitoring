@@ -233,14 +233,14 @@
                 </div>
             </div>
 
-            <!-- Pilihan Lokasi Gudang Stok HB & Sumber Perangkat (Saat Aktivitas: Spare Dikta) -->
-            <div x-show="selectedActivity === 'Spare Dikta'" x-transition class="p-5 rounded-2xl bg-gradient-to-br from-emerald-500/10 via-teal-500/5 to-transparent border border-emerald-500/30 space-y-4">
+            <!-- Pilihan Lokasi Gudang Stok HB & Sumber Perangkat (Tersedia untuk Semua Aktivitas) -->
+            <div class="p-5 rounded-2xl bg-gradient-to-br from-emerald-500/10 via-teal-500/5 to-transparent border border-emerald-500/30 space-y-4">
                 <div>
                     <label class="block text-xs font-bold uppercase tracking-wider text-emerald-950 dark:text-emerald-300 mb-1.5 flex items-center gap-1.5">
                         <svg class="w-4 h-4 text-emerald-600 dark:text-emerald-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4"/></svg>
-                        <span>Pilihan Gudang Stok HB Tujuan <span class="text-rose-500">*</span></span>
+                        <span>Pilihan Stok Gudang HB (JKT / CKR) <span class="text-rose-500">*</span></span>
                     </label>
-                    <p class="text-[11px] text-slate-500 dark:text-slate-400 mb-3">Tentukan ke mana unit spare ini akan dimasukkan ke stok inventaris sistem</p>
+                    <p class="text-[11px] text-slate-500 dark:text-slate-400 mb-3">Pilih homebase gudang stok (HB JKT atau HB CKR) untuk unit perangkat ini</p>
 
                     <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                         <label class="p-3.5 rounded-xl border-2 cursor-pointer flex items-center gap-3 transition-all has-[:checked]:border-emerald-600 has-[:checked]:bg-emerald-50/80 dark:has-[:checked]:bg-emerald-950/40 hover:border-slate-300 bg-white dark:bg-slate-900">
@@ -292,7 +292,7 @@
 
                     <div class="mt-2.5 flex items-center gap-2 text-[11px] text-emerald-800 dark:text-emerald-300 bg-emerald-100/70 dark:bg-emerald-950/50 p-2 rounded-xl border border-emerald-200 dark:border-emerald-800/60">
                         <svg class="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
-                        <span>Notifikasi otomatis akan langsung dikirimkan ke <strong>Admin</strong> saat perangkat disimpan ke stok Gudang HB JKT / HB CKR.</span>
+                        <span>Notifikasi otomatis akan langsung dikirimkan ke <strong>Admin &amp; Koordinator</strong> saat perangkat baru didaftarkan dari Lintasarta atau disimpan ke stok Gudang HB JKT / HB CKR.</span>
                     </div>
                 </div>
             </div>

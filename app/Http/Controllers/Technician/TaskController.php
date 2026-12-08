@@ -731,30 +731,16 @@ class TaskController extends Controller
                 'new_status' => $device->stock_status,
                 'from_location' => $previousLocation,
                 'to_location' => $device->current_location,
-                'notes' => 'Didaftarkan ulang oleh teknisi ' . auth()->user()->name . '. Aktivitas: ' . $validated['activity'] . ($validated['activity'] === 'Spare Dikta' ? " (Sumber: {$sourceOrigin}, Disimpan di {$hubLocation})" : ''),
+                'notes' => 'Didaftarkan ulang oleh teknisi ' . auth()->user()->name . '. Aktivitas: ' . $validated['activity'] . " (Sumber: {$sourceOrigin}, Stok HB: {$hubLocation})",
             ]);
 
-            // Buat Notifikasi Admin jika perangkat dimasukkan ke stok HB JKT / HB CKR
-            if ($validated['activity'] === 'Spare Dikta') {
-                AdminNotification::create([
-                    'device_id' => $device->id,
-                    'technician_id' => auth()->id(),
-                    'actor_id' => auth()->id(),
-                    'type' => 'device_added_stock',
-                    'title' => "Perangkat Baru Ditambahkan ke Stok {$hubName}",
-                    'message' => 'Teknisi ' . auth()->user()->name . " mengambil perangkat {$device->name} (No. Reg: {$device->registration_number}) dari {$sourceOrigin} dan menambahkannya ke Stok Gudang {$hubName}.",
-                    'registration_number' => $device->registration_number,
-                    'device_name' => $device->name,
-                    'hub' => $targetHub,
-                    'source' => $sourceOrigin,
-                    'target_url' => route('admin.devices.stock', [
-                        'hub' => $targetHub,
-                        'search' => $device->registration_number,
-                        'highlight' => $device->id,
-                    ]),
-                    'is_read' => false,
-                ]);
-            }
+            $this->notifyDeviceRegisteredFromTechnician(
+                $device,
+                $validated['activity'],
+                $targetHub,
+                $hubName,
+                $sourceOrigin
+            );
         } else {
             $serialNumber = !empty($validated['serial_number']) ? $validated['serial_number'] : ('SN-' . strtoupper(substr(md5(uniqid()), 0, 8)));
             $brand = 'Lainnya';
@@ -799,32 +785,18 @@ class TaskController extends Controller
                 'action' => 'Pendaftaran Perangkat Baru oleh Teknisi',
                 'previous_status' => null,
                 'new_status' => $stockStatus,
-                'from_location' => ($validated['activity'] === 'Spare Dikta') ? "Pengambilan {$sourceOrigin}" : 'Pendaftaran Baru',
+                'from_location' => "Pengambilan {$sourceOrigin}",
                 'to_location' => $location,
-                'notes' => 'Didaftarkan oleh teknisi ' . auth()->user()->name . '. Aktivitas: ' . $validated['activity'] . ($validated['activity'] === 'Spare Dikta' ? " (Sumber: {$sourceOrigin}, Disimpan di {$hubLocation})" : ''),
+                'notes' => 'Didaftarkan oleh teknisi ' . auth()->user()->name . '. Aktivitas: ' . $validated['activity'] . " (Sumber: {$sourceOrigin}, Stok HB: {$hubLocation})",
             ]);
 
-            // Buat Notifikasi Admin jika perangkat dimasukkan ke stok HB JKT / HB CKR
-            if ($validated['activity'] === 'Spare Dikta') {
-                AdminNotification::create([
-                    'device_id' => $device->id,
-                    'technician_id' => auth()->id(),
-                    'actor_id' => auth()->id(),
-                    'type' => 'device_added_stock',
-                    'title' => "Perangkat Baru Ditambahkan ke Stok {$hubName}",
-                    'message' => 'Teknisi ' . auth()->user()->name . " mengambil perangkat {$device->name} (No. Reg: {$device->registration_number}) dari {$sourceOrigin} dan menambahkannya ke Stok Gudang {$hubName}.",
-                    'registration_number' => $device->registration_number,
-                    'device_name' => $device->name,
-                    'hub' => $targetHub,
-                    'source' => $sourceOrigin,
-                    'target_url' => route('admin.devices.stock', [
-                        'hub' => $targetHub,
-                        'search' => $device->registration_number,
-                        'highlight' => $device->id,
-                    ]),
-                    'is_read' => false,
-                ]);
-            }
+            $this->notifyDeviceRegisteredFromTechnician(
+                $device,
+                $validated['activity'],
+                $targetHub,
+                $hubName,
+                $sourceOrigin
+            );
         }
 
         // Jika ada nojar dan bukan spare dikta, buat work order jika belum ada
@@ -1279,6 +1251,46 @@ class TaskController extends Controller
         }
 
         return 'data:' . $mime . ';base64,' . base64_encode($rawBytes);
+    }
+
+    protected function notifyDeviceRegisteredFromTechnician(
+        Device $device,
+        string $activity,
+        string $targetHub,
+        string $hubName,
+        string $sourceOrigin
+    ): void {
+        $isSpare = $activity === 'Spare Dikta';
+        $targetUrl = $isSpare
+            ? route('admin.devices.stock', [
+                'hub' => $targetHub,
+                'search' => $device->registration_number,
+                'highlight' => $device->id,
+            ])
+            : route('admin.devices.show', $device);
+
+        $title = $isSpare
+            ? "Perangkat Baru Ditambahkan ke Stok {$hubName}"
+            : "Perangkat Baru dari {$sourceOrigin} ({$activity})";
+
+        $message = $isSpare
+            ? 'Teknisi ' . auth()->user()->name . " mengambil perangkat {$device->name} (No. Reg: {$device->registration_number}) dari {$sourceOrigin} dan menambahkannya ke Stok Gudang {$hubName}."
+            : 'Teknisi ' . auth()->user()->name . " mendaftarkan perangkat baru {$device->name} (No. Reg: {$device->registration_number}) dari {$sourceOrigin} untuk aktivitas {$activity} (Stok {$hubName}).";
+
+        AdminNotification::create([
+            'device_id' => $device->id,
+            'technician_id' => auth()->id(),
+            'actor_id' => auth()->id(),
+            'type' => $isSpare ? 'device_added_stock' : 'device_registered_technician',
+            'title' => $title,
+            'message' => $message,
+            'registration_number' => $device->registration_number,
+            'device_name' => $device->name,
+            'hub' => $targetHub,
+            'source' => $sourceOrigin,
+            'target_url' => $targetUrl,
+            'is_read' => false,
+        ]);
     }
 
     protected function resetDeviceAllocationFields(Device $device, ?string $closeNote = null): void
