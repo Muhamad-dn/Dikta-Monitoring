@@ -424,6 +424,29 @@ class DashboardAdminTest extends TestCase
         $response->assertSee('REG-RET-230');
         $this->assertDatabaseMissing('devices', ['id' => $device->id]);
     }
+
+    public function test_admin_dashboard_installed_device_shows_nojar_actual_location_and_address_in_posisi_terkini()
+    {
+        $admin = User::where('role', 'admin')->first();
+        Device::create([
+            'registration_number' => 'REG-POS-INST-01',
+            'serial_number' => 'SN-POS-INST-01',
+            'name' => 'Fortigate 40F',
+            'brand' => 'Fortinet',
+            'type' => 'Firewall',
+            'stock_status' => 'terinstal',
+            'nojar' => '2026372978',
+            'customer_name' => 'BANK MANDIRI (PERSERO)',
+            'address' => 'Jl. Jend. Sudirman Kav. 54-55',
+            'current_location' => 'Terinstal di: BANK MANDIRI (PERSERO)',
+        ]);
+
+        $response = $this->actingAs($admin)->get(route('admin.dashboard', ['status' => 'terinstal']));
+        $response->assertStatus(200);
+        $response->assertSee('NOJAR: 2026372978');
+        $response->assertSee('Terinstal di: BANK MANDIRI (PERSERO)');
+        $response->assertSee('Alamat: Jl. Jend. Sudirman Kav. 54-55');
+    }
 }
 
 

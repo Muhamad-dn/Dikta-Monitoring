@@ -324,7 +324,29 @@
                                 @endif
                             </td>
                             <td class="px-6 py-3.5 font-medium text-slate-800">
-                                {{ $dev->current_location }}
+                                @if(in_array($dev->stock_status, ['terinstal', 'terpasang_pelanggan']))
+                                    @php
+                                        $installedNojar = $dev->nojar ?: $dev->activeWorkOrder?->nojar;
+                                        $installedAddress = $dev->address ?: $dev->activeWorkOrder?->location_address;
+                                    @endphp
+                                    <div class="space-y-1">
+                                        @if($installedNojar)
+                                            <div class="text-[11px] font-mono font-bold text-brand-700 dark:text-brand-400">
+                                                NOJAR: {{ $installedNojar }}
+                                            </div>
+                                        @endif
+                                        <div class="text-xs font-semibold text-slate-800 dark:text-slate-100">
+                                            {{ $dev->current_location }}
+                                        </div>
+                                        @if($installedAddress)
+                                            <div class="text-[11px] text-slate-500 dark:text-slate-400 leading-snug">
+                                                Alamat: {{ $installedAddress }}
+                                            </div>
+                                        @endif
+                                    </div>
+                                @else
+                                    {{ $dev->current_location }}
+                                @endif
                             </td>
                             <td class="px-6 py-3.5">
                                 @if($dev->nojar || $dev->activeWorkOrder)

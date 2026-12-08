@@ -306,7 +306,10 @@ class TaskController extends Controller
             if (in_array($status, ['terinstal', 'selesai'])) {
                 $device->stock_status = 'terpasang_pelanggan';
                 $device->current_technician_id = null; // Sudah lepas dari tanggung jawab bawaan teknisi
-                $device->current_location = $task->location_address . ' (' . $task->customer_name . ')';
+                $device->nojar = $device->nojar ?: $task->nojar;
+                $device->customer_name = $device->customer_name ?: $task->customer_name;
+                $device->address = $device->address ?: $task->location_address;
+                $device->current_location = 'Terinstal di: ' . $task->customer_name;
                 $device->save();
 
                 DeviceHistory::create([
