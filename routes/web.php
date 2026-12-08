@@ -38,10 +38,11 @@ Route::get('/login', [AuthController::class, 'showLogin'])->name('login');
 Route::post('/login', [AuthController::class, 'login'])->name('login.post');
 Route::match(['get', 'post'], '/logout', [AuthController::class, 'logout'])->name('logout');
 
-// Authenticated Media Serving (Serverless Data URI -> Binary HTTP Response)
+// Authenticated Media Serving & Real-Time Live Sync
 Route::middleware('auth')->group(function () {
     Route::get('/media/evidence/{evidence}', [\App\Http\Controllers\MediaController::class, 'evidence'])->name('media.evidence');
     Route::get('/media/history/{history}', [\App\Http\Controllers\MediaController::class, 'history'])->name('media.history');
+    Route::get('/live-sync/version', [\App\Http\Controllers\LiveSyncController::class, 'version'])->name('live-sync.version');
 });
 
 /*

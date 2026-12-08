@@ -667,9 +667,16 @@
         </div>
 
         <!-- CONTENT -->
-        <main class="flex-1 px-4 sm:px-6 py-4">
+        <main id="live-sync-main" class="flex-1 px-4 sm:px-6 py-4">
             @yield('content')
         </main>
+
+        <!-- Real-Time Live Sync Toast -->
+        <div id="live-sync-toast"
+             class="fixed bottom-20 sm:bottom-5 right-4 z-[90] hidden items-center gap-2 px-3.5 py-2 rounded-xl bg-slate-900/95 dark:bg-brand-600 text-white text-xs font-bold shadow-lg border border-slate-700/80 backdrop-blur-xs transition-all duration-300">
+            <span class="w-2 h-2 rounded-full bg-emerald-400 animate-ping"></span>
+            <span>Data diperbarui secara real-time</span>
+        </div>
 
         @if(auth()->user()->role !== 'teknisi')
         <!-- FOOTER: Identitas DEVTRACK Seragam dengan Halaman Login -->
@@ -844,6 +851,116 @@
                 img.src = objectUrl;
             });
         };
+
+        /**
+         * Real-Time Live Sync Engine (Polling ringan setiap 4 detik tanpa refresh browser)
+         */
+        (function() {
+            const path = window.location.pathname;
+            // Jangan jalankan auto-sync pada halaman form pengisian (create/edit/print)
+            if (/\/(create|edit|print|print-label)(\/|$)/.test(path)) {
+                return;
+            }
+
+            let lastKnownVersion = null;
+            let syncInProgress = false;
+
+            function isUserBusy() {
+                const active = document.activeElement;
+                if (active && ['INPUT', 'TEXTAREA', 'SELECT'].includes(active.tagName)) {
+                    // Jangan ganggu jika user sedang mengetik atau memilih di form
+                    if (active.type !== 'button' && active.type !== 'submit') {
+                        return true;
+                    }
+                }
+                // Cek apakah ada modal terbuka
+                const modals = document.querySelectorAll('.fixed.inset-0');
+                for (const m of modals) {
+                    if (m.id === 'live-sync-toast') continue;
+                    const style = window.getComputedStyle(m);
+                    if (style.display !== 'none' && style.visibility !== 'hidden' && !m.classList.contains('hidden')) {
+                        return true;
+                    }
+                }
+                return false;
+            }
+
+            function showLiveSyncToast() {
+                const toast = document.getElementById('live-sync-toast');
+                if (!toast) return;
+                toast.classList.remove('hidden');
+                toast.classList.add('flex');
+                clearTimeout(window.__liveSyncToastTimer);
+                window.__liveSyncToastTimer = setTimeout(() => {
+                    toast.classList.add('hidden');
+                    toast.classList.remove('flex');
+                }, 2600);
+            }
+
+            async function refreshMainContent() {
+                if (syncInProgress || isUserBusy()) return;
+                syncInProgress = true;
+                try {
+                    const res = await fetch(window.location.href, {
+                        headers: {
+                            'X-Live-Sync': '1',
+                            'Accept': 'text/html'
+                        },
+                        credentials: 'same-origin'
+                    });
+                    if (!res.ok) return;
+
+                    const html = await res.text();
+                    const parser = new DOMParser();
+                    const doc = parser.parseFromString(html, 'text/html');
+                    const freshMain = doc.getElementById('live-sync-main');
+                    const currentMain = document.getElementById('live-sync-main');
+
+                    if (freshMain && currentMain && !isUserBusy()) {
+                        const savedScrollY = window.scrollY;
+                        currentMain.innerHTML = freshMain.innerHTML;
+                        if (window.Alpine && typeof window.Alpine.initTree === 'function') {
+                            window.Alpine.initTree(currentMain);
+                        }
+                        window.scrollTo(0, savedScrollY);
+                        showLiveSyncToast();
+                    }
+                } catch (e) {
+                    // Abaikan error jaringan sementara
+                } finally {
+                    syncInProgress = false;
+                }
+            }
+
+            async function checkLiveSyncVersion() {
+                if (document.hidden || syncInProgress) return;
+                try {
+                    const res = await fetch("{{ route('live-sync.version') }}", {
+                        headers: { 'Accept': 'application/json' },
+                        credentials: 'same-origin'
+                    });
+                    if (!res.ok) return;
+                    const data = await res.json();
+                    if (!data || !data.version) return;
+
+                    if (lastKnownVersion === null) {
+                        lastKnownVersion = data.version;
+                        return;
+                    }
+
+                    if (data.version !== lastKnownVersion) {
+                        lastKnownVersion = data.version;
+                        await refreshMainContent();
+                    }
+                } catch (e) {
+                    // Abaikan error jaringan sementara
+                }
+            }
+
+            // Inisialisasi baseline versi lalu cek setiap 4 detik
+            checkLiveSyncVersion();
+            setInterval(checkLiveSyncVersion, 4000);
+        })();
     </script>
 </body>
 </html>

@@ -602,8 +602,14 @@
 <script>
 function technicianMobileApp() {
     return {
-        // Tab aktif default: 'update' (seperti di screenshot 1) atau dari query parameter
-        activeTab: new URLSearchParams(window.location.search).get('tab') || 'update',
+        // Tab aktif default: pertahankan tab terakhir saat live sync, atau query parameter, atau 'update'
+        activeTab: window.__techActiveTab || new URLSearchParams(window.location.search).get('tab') || 'update',
+        init() {
+            window.__techActiveTab = this.activeTab;
+            this.$watch('activeTab', (val) => {
+                window.__techActiveTab = val;
+            });
+        },
         scannerActive: false,
         html5QrCode: null,
         scanInput: '',

@@ -204,4 +204,42 @@ class DeviceAllocationTest extends TestCase
         $this->assertEquals('Bank Mandiri Cabang Utama', $workOrder->customer_name);
         $this->assertEquals('Jl. Gatot Subroto Kav. 36-38, Jakarta', $workOrder->location_address);
     }
+
+    public function test_live_sync_version_changes_immediately_after_device_allocation()
+    {
+        $admin = User::where('role', 'admin')->first();
+        $technician = User::where('role', 'teknisi')->first();
+
+        $device = Device::create([
+            'registration_number' => 'REG-SYNC-01',
+            'serial_number' => 'SN-SYNC-01',
+            'name' => 'ONT Live Sync Test',
+            'brand' => 'ZTE',
+            'type' => 'ONT',
+            'condition' => 'baru',
+            'stock_status' => 'tersedia_hb_dikta',
+            'current_location' => 'Gudang HB Dikta',
+        ]);
+
+        // 1. Cek versi sebelum alokasi sebagai teknisi
+        $beforeRes = $this->actingAs($technician)->getJson(route('live-sync.version'));
+        $beforeRes->assertStatus(200);
+        $versionBefore = $beforeRes->json('version');
+        $this->assertNotEmpty($versionBefore);
+
+        // 2. Admin melakukan alokasi perangkat ke teknisi
+        $this->actingAs($admin)->post(route('admin.devices.allocate', $device), [
+            'technician_id' => $technician->id,
+            'nojar' => 'NJR-SYNC-01',
+            'customer_name' => 'PT Live Sync',
+            'address' => 'Jl. Sudirman No. 1',
+            'activity' => 'PSB',
+        ])->assertSessionHas('success');
+
+        // 3. Cek versi setelah alokasi: harus langsung berubah agar UI teknisi otomatis ter-update
+        $afterRes = $this->actingAs($technician)->getJson(route('live-sync.version'));
+        $afterRes->assertStatus(200);
+        $versionAfter = $afterRes->json('version');
+        $this->assertNotEquals($versionBefore, $versionAfter);
+    }
 }
