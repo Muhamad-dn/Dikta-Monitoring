@@ -242,4 +242,52 @@ class DeviceAllocationTest extends TestCase
         $versionAfter = $afterRes->json('version');
         $this->assertNotEquals($versionBefore, $versionAfter);
     }
+
+    public function test_returning_device_to_stock_hb_clears_customer_name_nojar_and_active_wo()
+    {
+        $admin = User::where('role', 'admin')->first();
+        $technician = User::where('role', 'teknisi')->first();
+
+        $device = Device::create([
+            'registration_number' => 'REG-CLR-01',
+            'serial_number' => 'SN-CLR-01',
+            'name' => 'Fortigate 40F Test',
+            'brand' => 'Fortinet',
+            'type' => 'Firewall',
+            'condition' => 'baru',
+            'stock_status' => 'tersedia_hb_jkt',
+            'current_location' => 'Gudang HB JKT',
+        ]);
+
+        // 1. Admin alokasikan ke teknisi dengan NOJAR & Nama Pelanggan
+        $this->actingAs($admin)->post(route('admin.devices.allocate', $device), [
+            'technician_id' => $technician->id,
+            'nojar' => '20261277189',
+            'customer_name' => 'BANK BRI',
+            'address' => 'Jl. Jend. Sudirman',
+            'activity' => 'PSB',
+        ])->assertSessionHas('success');
+
+        $device->refresh();
+        $this->assertEquals('20261277189', $device->nojar);
+        $this->assertEquals('BANK BRI', $device->customer_name);
+
+        // 2. Teknisi mengembalikan perangkat ke Gudang HB JKT via submitDeviceUpdate
+        $this->actingAs($technician)->post(route('technician.device-update'), [
+            'device_id' => $device->id,
+            'status' => 'DIBAWA KEMBALI KE HB JKT',
+            'nojar' => '20261277189',
+            'current_location' => 'BANK BRI',
+            'notes' => 'Batal pasang, kembali ke stok HB JKT',
+        ])->assertSessionHas('success');
+
+        $device->refresh();
+        $this->assertEquals('tersedia_hb_jkt', $device->stock_status);
+        $this->assertNull($device->current_technician_id);
+        $this->assertNull($device->nojar);
+        $this->assertNull($device->customer_name);
+        $this->assertNull($device->address);
+        $this->assertNull($device->activity);
+        $this->assertNull($device->activeWorkOrder);
+    }
 }

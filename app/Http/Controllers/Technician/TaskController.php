@@ -396,7 +396,7 @@ class TaskController extends Controller
         if ($destination === 'Gudang HB Dikta') {
             $device->stock_status = ($request->condition === 'rusak') ? 'rusak' : 'tersedia_pt';
             $device->condition = $request->condition;
-            $device->current_technician_id = null;
+            $this->resetDeviceAllocationFields($device, 'Perangkat dikembalikan ke Gudang HB Dikta oleh teknisi ' . auth()->user()->name . '.');
             $device->current_location = 'Gudang HB Dikta';
             $device->save();
 
@@ -416,7 +416,7 @@ class TaskController extends Controller
         } elseif ($destination === 'Gudang HB JKT') {
             $device->stock_status = ($request->condition === 'rusak') ? 'rusak' : 'tersedia_hb_jkt';
             $device->condition = $request->condition;
-            $device->current_technician_id = null;
+            $this->resetDeviceAllocationFields($device, 'Perangkat dikembalikan ke Gudang HB JKT oleh teknisi ' . auth()->user()->name . '.');
             $device->current_location = 'Gudang HB JKT';
             $device->save();
 
@@ -455,7 +455,7 @@ class TaskController extends Controller
         } elseif ($destination === 'Gudang HB CKR') {
             $device->stock_status = ($request->condition === 'rusak') ? 'rusak' : 'tersedia_hb_ckr';
             $device->condition = $request->condition;
-            $device->current_technician_id = null;
+            $this->resetDeviceAllocationFields($device, 'Perangkat dikembalikan ke Gudang HB CKR oleh teknisi ' . auth()->user()->name . '.');
             $device->current_location = 'Gudang HB CKR';
             $device->save();
 
@@ -1019,10 +1019,19 @@ class TaskController extends Controller
         $catatan = trim($validated['notes'] ?? '');
         $nojar = trim($validated['nojar'] ?? ($device->nojar ?? ''));
 
-        if ($request->filled('address')) {
-            $device->address = trim($request->address);
+        $isReturningToStock = in_array($status, [
+            'DIBAWA KEMBALI KE HB JKT',
+            'DIBAWA KEMBALI KE HB DIKTA',
+            'DIBAWA KEMBALI KE HB CKR',
+            'DI BAWA KEMBALI KE AREA',
+        ]);
+
+        if (!$isReturningToStock) {
+            if ($request->filled('address')) {
+                $device->address = trim($request->address);
+            }
+            $device->customer_name = $lokasiAktual;
         }
-        $device->customer_name = $lokasiAktual;
 
         // Handle Upload Foto Bukti
         $photoPath = null;
@@ -1067,21 +1076,21 @@ class TaskController extends Controller
             case 'DIBAWA KEMBALI KE HB JKT':
             case 'DIBAWA KEMBALI KE HB DIKTA':
                 $device->stock_status = 'tersedia_hb_jkt';
-                $device->current_technician_id = null;
+                $this->resetDeviceAllocationFields($device, 'Perangkat dikembalikan ke HB JKT oleh teknisi ' . auth()->user()->name . '.');
                 $device->current_location = 'Gudang HB JKT';
                 $actionLabel = 'Dibawa Kembali ke HB JKT';
                 break;
 
             case 'DIBAWA KEMBALI KE HB CKR':
                 $device->stock_status = 'tersedia_hb_ckr';
-                $device->current_technician_id = null;
+                $this->resetDeviceAllocationFields($device, 'Perangkat dikembalikan ke HB CKR oleh teknisi ' . auth()->user()->name . '.');
                 $device->current_location = 'Gudang HB CKR';
                 $actionLabel = 'Dibawa Kembali ke HB CKR';
                 break;
 
             case 'DI BAWA KEMBALI KE AREA':
                 $device->stock_status = 'tersedia_pt';
-                $device->current_technician_id = null;
+                $this->resetDeviceAllocationFields($device, 'Perangkat dikembalikan ke Area oleh teknisi ' . auth()->user()->name . '.');
                 $device->current_location = 'Gudang Area: ' . ($device->area ?: 'BWA');
                 $actionLabel = 'Di Bawa Kembali ke Area';
                 break;
@@ -1102,7 +1111,7 @@ class TaskController extends Controller
                 break;
         }
 
-        if (!empty($nojar)) {
+        if (!$isReturningToStock && !empty($nojar)) {
             $device->nojar = $nojar;
         }
         $device->save();
@@ -1270,6 +1279,23 @@ class TaskController extends Controller
         }
 
         return 'data:' . $mime . ';base64,' . base64_encode($rawBytes);
+    }
+
+    protected function resetDeviceAllocationFields(Device $device, ?string $closeNote = null): void
+    {
+        $device->current_technician_id = null;
+        $device->nojar = null;
+        $device->customer_name = null;
+        $device->address = null;
+        $device->activity = null;
+
+        WorkOrder::where('device_id', $device->id)
+            ->whereNotIn('status', ['selesai', 'terinstal'])
+            ->update([
+                'status' => 'selesai',
+                'completion_time' => now(),
+                'status_notes' => $closeNote ?: 'Perangkat dikembalikan ke stok gudang HB oleh teknisi.',
+            ]);
     }
 
     protected function authorizeTask(WorkOrder $task)
